@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Environments
+.venv/
+venv/
+
+# Checkpoints / outputs
+checkpoints/
+outputs/
+logs/
+wandb/
+*.pt
+*.pth
+*.safetensors
+!tests/fixtures/*.pt
+
+# Data
+data/
+hf_cache/
+.cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
