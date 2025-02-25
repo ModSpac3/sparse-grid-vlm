@@ -57,24 +57,29 @@ def hierarchical_merge(
     counts = torch.zeros(B, keep_k, device=tokens.device, dtype=tokens.dtype)
     assignment = torch.zeros(B, V, dtype=torch.long, device=tokens.device)
 
-    for b in range(B):
-        # Anchors
-        _, anchor_idx = importance[b].topk(keep_k)
-        anchor_idx = anchor_idx.sort().values  # stable order
-        anchor_coords = coords[anchor_idx]  # (k, 2)
+    # Anchor indices via batched topk
+    _, anchor_idx = importance.topk(keep_k, dim=-1)  # (B, k)
+    anchor_idx, _ = anchor_idx.sort(dim=-1)
 
-        # Distance of every token to every anchor: (V, k)
-        d = torch.cdist(coords, anchor_coords)
-        nearest = d.argmin(dim=-1)  # (V,) -> 0..k-1
-        assignment[b] = nearest
+    # Gather anchor coordinates: (B, k, 2)
+    anchor_coords = coords.unsqueeze(0).expand(B, -1, -1).gather(
+        1, anchor_idx.unsqueeze(-1).expand(-1, -1, 2)
+    )
 
-        # Accumulate
-        merged[b].index_add_(0, nearest, tokens[b])
-        counts[b].index_add_(
-            0,
-            nearest,
-            torch.ones(V, device=tokens.device, dtype=tokens.dtype),
-        )
+    # Distance: (B, V, k) = |(B, V, 1, 2) - (B, 1, k, 2)|
+    d = (coords.unsqueeze(0).unsqueeze(2) - anchor_coords.unsqueeze(1)).pow(2).sum(-1)
+    nearest = d.argmin(dim=-1)  # (B, V)
+    assignment = nearest
 
-    merged = merged / counts.unsqueeze(-1).clamp(min=1.0)
+    # Scatter-add into merged tokens and counts per batch item.
+    # Using batched index_add via flattened offset trick.
+    batch_offset = torch.arange(B, device=tokens.device).unsqueeze(1) * keep_k
+    flat_idx = (nearest + batch_offset).flatten()        # (B*V,)
+    flat_tokens = tokens.reshape(B * V, D)
+    merged = torch.zeros(B * keep_k, D, device=tokens.device, dtype=tokens.dtype)
+    merged.index_add_(0, flat_idx, flat_tokens)
+    counts = torch.zeros(B * keep_k, device=tokens.device, dtype=tokens.dtype)
+    counts.index_add_(0, flat_idx, torch.ones_like(flat_idx, dtype=tokens.dtype))
+
+    merged = merged.reshape(B, keep_k, D) / counts.reshape(B, keep_k).unsqueeze(-1).clamp(min=1.0)
     return merged, assignment
