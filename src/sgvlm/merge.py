@@ -48,8 +48,10 @@ def hierarchical_merge(
         assignment: (B, V) long — which anchor each input token went to (0..k-1).
     """
     B, V, D = tokens.shape
-    assert importance.shape == (B, V)
-    assert keep_k <= V
+    assert importance.shape == (B, V), f"importance shape {importance.shape}, expected {(B, V)}"
+    if keep_k >= V:
+        # Nothing to merge — return as-is with identity assignment.
+        return tokens, torch.arange(V, device=tokens.device).expand(B, -1).clone()
 
     coords = grid_coords(V, grid_h, grid_w, tokens.device)  # (V, 2)
 
