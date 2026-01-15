@@ -32,3 +32,20 @@ def top_k_mask(scores: torch.Tensor, k: int) -> torch.Tensor:
     mask = torch.zeros_like(scores)
     mask.scatter_(1, idx, 1.0)
     return mask
+
+
+def softmax_temperature_scores(
+    attn_weights: torch.Tensor,
+    text_span: slice,
+    vision_span: slice,
+    temperature: float = 1.0,
+) -> torch.Tensor:
+    """Alternate importance scorer: softmax over visual keys at given temperature.
+
+    Lower temperature = peakier importance (more anchor concentration on
+    question-relevant patches). Higher = more uniform (good for "describe
+    the image" type prompts).
+    """
+    tv = attn_weights[:, :, text_span, vision_span]
+    agg = tv.mean(dim=(1, 2))  # (B, V)
+    return torch.softmax(agg / temperature, dim=-1)
