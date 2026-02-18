@@ -60,7 +60,9 @@ def hierarchical_merge(
     assignment = torch.zeros(B, V, dtype=torch.long, device=tokens.device)
 
     # Anchor indices via batched topk
-    _, anchor_idx = importance.topk(keep_k, dim=-1)  # (B, k)
+    # +1e-9 breaks ties deterministically (important for tests / reproducibility)
+    perturbed = importance + 1e-9 * torch.arange(V, device=importance.device, dtype=importance.dtype)
+    _, anchor_idx = perturbed.topk(keep_k, dim=-1)  # (B, k)
     anchor_idx, _ = anchor_idx.sort(dim=-1)
 
     # Gather anchor coordinates: (B, k, 2)
