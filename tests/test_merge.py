@@ -37,3 +37,13 @@ def test_grid_coords_extents():
     assert coords.shape == (9, 2)
     assert coords[:, 0].min() == 0.0 and coords[:, 0].max() == 1.0
     assert coords[:, 1].min() == 0.0 and coords[:, 1].max() == 1.0
+
+
+def test_merge_deterministic_on_tied_scores():
+    """Equal importance across all patches should give a deterministic layout."""
+    tokens = torch.randn(1, 16, 4)
+    imp = torch.zeros(1, 16)  # all equal
+    m1, a1 = hierarchical_merge(tokens, imp, 4, 4, keep_k=4)
+    m2, a2 = hierarchical_merge(tokens, imp, 4, 4, keep_k=4)
+    assert torch.equal(a1, a2)
+    assert torch.allclose(m1, m2)
